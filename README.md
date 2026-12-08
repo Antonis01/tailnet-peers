@@ -1,4 +1,4 @@
-# tsmon: Tailnet peers
+# tsmon
 
 A small web dashboard for a homelab that runs [Tailscale](https://tailscale.com) in Docker. It shows who is connected to your tailnet right now, and how they're using it.
 
@@ -122,8 +122,8 @@ sudo -u '#1000' curl -s -o /dev/null -w '%{http_code}\n' --unix-socket /opt/tail
 ### 2. Get tsmon and configure it
 
 ```sh
-git clone https://github.com/Antonis01/tailnet-peers.git
-cd tailnet-peers
+git clone https://github.com/Antonis01/tsmon.git
+cd tsmon
 cp env.example .env
 ```
 
@@ -181,7 +181,7 @@ There are no accounts at first. Create the first one in either of these ways.
 ### Updating
 
 ```sh
-cd tailnet-peers
+cd tsmon
 git pull
 sudo docker compose up -d --build
 ```

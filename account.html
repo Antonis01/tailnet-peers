@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account · Tailnet peers</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+<main class="account">
+  <div class="topline">
+    <h1>Account</h1>
+    <a href="/">← Back to peers</a>
+  </div>
+  __MESSAGE_HTML__
+
+  <form method="post" action="/account/password" class="card">
+    <h2>Change your password</h2>
+    <p class="sub">Signed in as <strong>__USER__</strong>. Changing it signs you out on every other device.</p>
+    <input type="hidden" name="csrf" value="__CSRF__">
+    <input type="text" name="username" value="__USER__" autocomplete="username" hidden>
+    <label for="current">Current password</label>
+    <input id="current" name="current" type="password" autocomplete="current-password" required>
+    <label for="password">New password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" required minlength="__MIN__">
+    <p class="hint">At least __MIN__ characters.</p>
+    <label for="confirm">Repeat new password</label>
+    <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="__MIN__">
+    <button type="submit">Change password</button>
+  </form>
+
+  <section class="card">
+    <h2>Users</h2>
+    <ul class="users">__USERS_HTML__</ul>
+    <form method="post" action="/account/users/add">
+      <input type="hidden" name="csrf" value="__CSRF__">
+      <label for="new-username">New username</label>
+      <input id="new-username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="64">
+      <label for="new-password">Their password</label>
+      <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="__MIN__">
+      <label for="new-confirm">Repeat their password</label>
+      <input id="new-confirm" name="confirm" type="password" autocomplete="new-password" required minlength="__MIN__">
+      <button type="submit" class="secondary">Add user</button>
+    </form>
+  </section>
+
+  <form method="post" action="/account/logout-all" class="card">
+    <h2>Sessions</h2>
+    <p class="sub">Sign out of tsmon on every device, including this one.</p>
+    <input type="hidden" name="csrf" value="__CSRF__">
+    <button type="submit" class="danger">Sign out everywhere</button>
+  </form>
+</main>
+<script nonce="__NONCE__">
+  for (const f of document.querySelectorAll("form[data-confirm]")) {
+    f.addEventListener("submit", e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+  }
+</script>
+</body>
+</html>

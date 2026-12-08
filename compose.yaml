@@ -1,0 +1,57 @@
+services:
+  tsmon:
+    build: .
+    container_name: tsmon
+    # host networking + NET_ADMIN let conntrack read the host's connection table,
+    # the same one the Tailscale container (also host-networked) uses
+    network_mode: host
+    # runs as uid 1000 (set in the Dockerfile). Before the first start, on the host:
+    #   mkdir -p data && sudo chown -R 1000:1000 data
+    read_only: true               # nothing outside /data can be written
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN                 # only the conntrack binary can use it (file capability)
+    # no `no-new-privileges` here: it would stop conntrack from getting NET_ADMIN
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "2"
+    volumes:
+      # saved stats, accounts (hashed passwords) and sign-in sessions; survives restarts
+      - ./data:/data
+      # tailscaled's local API socket, shared by the Tailscale container. Add to that container:
+      #   environment: TS_SOCKET=/var/run/tailscale/tailscaled.sock
+      #   volumes:     <TS_SOCKET_DIR>:/var/run/tailscale
+      # TS_SOCKET_DIR is set in .env (see README, step 1)
+      # tsmon isn't root, so tailscaled only lets it read status, never change settings.
+      - ${TS_SOCKET_DIR:-/var/run/tailscale}:/var/run/tailscale:ro
+    environment:
+      - TS_SOCKET=/var/run/tailscale/tailscaled.sock
+      # your own addresses and names live in .env (see env.example), not in this file
+      - LAN_IP=${LAN_IP:?set LAN_IP in .env} # homelab LAN IP (your subnet route)
+      - BIND=${BIND:-0.0.0.0} # address the website listens on
+      - PORT=${PORT:-8095} # website port
+      # Host names the site answers to (comma-separated, with port). Add yours if you use a
+      # name or a reverse proxy, e.g. 192.168.1.10:8095,tsmon.example.lan
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-}
+      - INTERVAL=1 # seconds between samples while someone has the page open
+      - IDLE_INTERVAL=30 # seconds between samples while nobody does (totals keep counting)
+      - LIVE_WINDOW=30 # a flow counts as live if it saw a packet in the last N seconds
+      - SHOW_EMAILS=false # true shows login emails instead of display names
+      - SHOW_PUBLIC_IPS=false # true shows peers' public IP addresses for direct connections
+      - STATS_FILE=/data/stats.json
+      - DATA_DIR=/data
+      # first account only: if there are no accounts yet and TSMON_PASSWORD is set (min 12 characters),
+      # it is created from these and stored hashed. Otherwise open /setup with the code from `docker logs tsmon`.
+      # After the first start you can remove both lines and the .env entry.
+      - TSMON_USERNAME=admin
+      - TSMON_PASSWORD=${TSMON_PASSWORD:-}
+      - SESSION_HOURS=12 # how long a login lasts
+      - COOKIE_SECURE=false # set to true if you serve it over HTTPS (e.g. behind a reverse proxy with a certificate)
+    restart: unless-stopped
+networks: {}

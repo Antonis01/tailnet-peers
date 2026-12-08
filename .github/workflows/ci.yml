@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.12"]   # 3.13 is what the Docker image runs
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Check syntax
+        run: python -m py_compile app.py auth.py tests/*.py
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build -t tsmon:ci .
+
+      - name: Image runs as a non-root user without docker tooling
+        run: |
+          set -x
+          test "$(docker run --rm --entrypoint id tsmon:ci -u)" = 1000
+          ! docker run --rm --entrypoint sh tsmon:ci -c 'command -v docker'
+
+      - name: Start locked down, as compose runs it, and check it serves the setup page
+        run: |
+          # no Tailscale socket here: the app still starts and shows a generic error on the page
+          docker run -d --name tsmon --network host \
+            --read-only --cap-drop ALL --cap-add NET_ADMIN \
+            --memory 96m --cpus 0.25 --pids-limit 64 \
+            -v tsmon-data:/data \
+            -e BIND=127.0.0.1 -e PORT=8095 -e ALLOWED_HOSTS=127.0.0.1:8095 -e TSMON_PASSWORD= \
+            tsmon:ci
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null http://127.0.0.1:8095/setup && break
+            sleep 1
+          done
+          set -x
+          curl -fsS http://127.0.0.1:8095/setup | grep -q "Create the first account"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8095/api/status)" = 303
+          # a request for another host name (DNS rebinding) is refused
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1:8095/setup)" = 421
+          docker logs tsmon 2>&1 | grep -q "setup code"
+          # the data folder is private to the tsmon user
+          test "$(docker exec tsmon stat -c '%a %u' /data)" = "700 1000"
+
+      - name: Container log
+        if: always()
+        run: docker logs tsmon || true

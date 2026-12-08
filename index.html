@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tailnet peers</title>
+<link rel="icon" href="data:,">
+<meta name="csrf" content="__CSRF__">
+<style nonce="__NONCE__">
+  :root {
+    --bg: #eceff3;
+    --surface: #ffffff;
+    --ink: #18212b;
+    --muted: #5e6b78;
+    --line: #d6dce3;
+    --group: #f4f6f8;
+    --live: #1d7a54;
+    --live-soft: #e3f2ea;
+    --exit: #9a4f12;
+    --exit-soft: #f7ebdf;
+    --warn: #a3321f;
+    --warn-soft: #f9e6e2;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161e27;
+      --surface: #1d2733;
+      --ink: #e3e8ee;
+      --muted: #94a2b1;
+      --line: #2f3c4a;
+      --group: #232f3c;
+      --live: #57c592;
+      --live-soft: #1d3a2f;
+      --exit: #e6a160;
+      --exit-soft: #3d2c1d;
+      --warn: #f08a76;
+      --warn-soft: #3f2420;
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 1500px; margin: 0 auto; padding: 28px 24px 48px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; margin-bottom: 20px; }
+  h1 { font-size: 1.6rem; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+  .summary { color: var(--muted); margin: 0; }
+  .summary strong { color: var(--ink); font-weight: 600; }
+  .updated { margin-left: auto; color: var(--muted); font-size: 0.875rem; }
+  .updated.stale { color: var(--warn); }
+  .signout { margin: 0; display: flex; align-items: center; gap: 8px; }
+  .signout button, .signout a {
+    font: inherit; font-size: 0.875rem; color: var(--ink); cursor: pointer; text-decoration: none;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px;
+  }
+  .signout button:focus-visible, .signout a:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+
+  .notice {
+    margin: 0 0 16px; padding: 10px 14px; border-radius: 6px;
+    background: var(--warn-soft); color: var(--warn); font-size: 0.9rem;
+  }
+  .notice[hidden] { display: none; }
+
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; white-space: nowrap; }
+  th, td { padding: 9px 11px; text-align: left; }
+  th { font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); font-size: 0.8125rem; }
+  td.num, th.num { text-align: right; }
+
+  tbody + tbody tr.person td { border-top: 1px solid var(--line); }
+  tr.person td {
+    background: var(--group);
+    padding-top: 11px; padding-bottom: 11px;
+  }
+  .person-name { font-weight: 650; font-size: 0.95rem; }
+  .person-count { color: var(--muted); margin-left: 10px; }
+  .person-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .person-since { color: var(--muted); font-size: 0.8125rem; }
+  .reset {
+    margin-left: auto; font: inherit; font-size: 0.8125rem; color: var(--warn); cursor: pointer;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px;
+  }
+  .reset:hover { background: var(--warn-soft); }
+  .reset:disabled { opacity: 0.6; cursor: default; }
+  .reset:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
+
+  tr.device td { border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+  tr.device td:first-child { padding-left: 28px; }
+  .host { font-weight: 550; }
+  .dim { color: var(--muted); }
+  .path-direct { display: inline-flex; flex-direction: column; line-height: 1.3; }
+  .path-addr { color: var(--muted); font-size: 0.8125rem; }
+
+  .state { display: inline-flex; align-items: center; gap: 7px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); }
+  .state.active { color: var(--live); font-weight: 600; }
+  .state.active .dot { background: var(--live); border-color: var(--live); }
+
+  .speed.moving { color: var(--live); font-weight: 600; }
+
+  .mode { display: inline-block; padding: 1px 9px; border-radius: 999px; font-weight: 600; font-size: 0.8125rem; }
+  .mode.full { background: var(--exit-soft); color: var(--exit); }
+  .mode.split { background: var(--live-soft); color: var(--live); }
+
+  .port {
+    display: inline-block; margin: 2px 4px 2px 0; padding: 0 7px;
+    border: 1px solid var(--line); border-radius: 4px; font-size: 0.8125rem;
+  }
+  td.ports { white-space: normal; min-width: 110px; max-width: 200px; }
+
+  .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
+
+  footer { margin-top: 14px; color: var(--muted); font-size: 0.8125rem; max-width: 75ch; }
+
+  /* ---- phone layout: one card per device, grouped under each person ---- */
+  @media (max-width: 760px) {
+    main { padding: 16px 12px 32px; }
+
+    header {
+      display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+      grid-template-areas: "title signout" "summary summary" "updated updated";
+    }
+    h1 { grid-area: title; font-size: 1.4rem; }
+    .signout { grid-area: signout; }
+    .summary { grid-area: summary; }
+    .updated { grid-area: updated; margin-left: 0; }
+
+    .table-wrap { background: none; border: 0; border-radius: 0; overflow: visible; }
+    table, tbody, tr, td { display: block; }
+    thead { display: none; }
+    table { white-space: normal; }
+
+    tbody + tbody tr.person td { border-top: 0; }
+    tr.person td { background: none; padding: 18px 2px 8px; }
+    tbody:first-of-type tr.person td { padding-top: 4px; }
+    .person-name { font-size: 1rem; overflow-wrap: anywhere; }
+
+    tr.device {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px;
+      grid-template-areas:
+        "host  state"
+        "ip    hs"
+        "rxn   txn"
+        "rxt   txt"
+        "path  mode"
+        "ports ports";
+      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+      padding: 14px 16px; margin-bottom: 10px;
+    }
+    tr.device td, tr.device td:first-child { padding: 0; border: 0; text-align: left; }
+    tr.device td::before {
+      content: attr(data-label); display: block;
+      color: var(--muted); font-size: 0.75rem; font-weight: 500; margin-bottom: 1px;
+    }
+    tr.device td.c-host::before, tr.device td.c-state::before { content: none; }
+
+    .c-host  { grid-area: host; align-self: center; }
+    .c-host .host { font-size: 1.05rem; font-weight: 650; }
+    .c-state { grid-area: state; justify-self: end; align-self: center; }
+    .c-ip    { grid-area: ip; }
+    .c-hs    { grid-area: hs; }
+    .c-rxn   { grid-area: rxn; }
+    .c-txn   { grid-area: txn; }
+    .c-rxt   { grid-area: rxt; }
+    .c-txt   { grid-area: txt; }
+    .c-path  { grid-area: path; overflow-wrap: anywhere; }
+    .c-mode  { grid-area: mode; }
+    .c-ports { grid-area: ports; }
+    td.ports { min-width: 0; max-width: none; }
+    .empty { padding: 28px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Tailnet peers</h1>
+    <p class="summary" id="summary">Loading…</p>
+    <span class="updated" id="updated"></span>
+    <form method="post" action="/logout" class="signout">
+      <input type="hidden" name="csrf" value="__CSRF__">
+      <a href="/account" title="Signed in as __USER__">Account</a>
+      <button type="submit">Sign out</button>
+    </form>
+  </header>
+
+  <p class="notice" id="notice" hidden></p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Device</th>
+          <th>Tailscale IP</th>
+          <th>State</th>
+          <th>Last handshake</th>
+          <th class="num">Received now</th>
+          <th class="num">Received total</th>
+          <th class="num">Transmitted now</th>
+          <th class="num">Transmitted total</th>
+          <th>Path</th>
+          <th>Mode</th>
+          <th>Ports</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="11" class="empty">Waiting for the first sample…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer id="footer">
+    Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until you reset them.
+    Mode and ports show only traffic from the last 30 seconds.
+  </footer>
+</main>
+
+<script nonce="__NONCE__">
+  const table = document.querySelector("table");
+  const summaryEl = document.getElementById("summary");
+  const updatedEl = document.getElementById("updated");
+  const noticeEl = document.getElementById("notice");
+  const footerEl = document.getElementById("footer");
+  const csrf = document.querySelector('meta[name="csrf"]').content;
+
+  // build DOM nodes without innerHTML: hostnames and emails come from other people's tailnets
+  function el(tag, props = {}, ...children) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") n.className = v; else n.setAttribute(k, v);
+    }
+    for (const c of children) if (c != null) n.append(c);
+    return n;
+  }
+
+  const pad = n => String(n).padStart(2, "0");
+  function fmtTime(iso, withDate = true) {
+    if (!iso) return null;
+    const d = new Date(iso);
+    const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    return withDate ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${time}` : time;
+  }
+  function fmtRate(b) {
+    if (b == null) return "–";
+    if (b < 1048576) return (b / 1024).toFixed(1) + " KB/s";
+    return (b / 1048576).toFixed(2) + " MB/s";
+  }
+  const fmtGB = b => (b / 1073741824).toFixed(3) + " GB";
+
+  function deviceRow(p) {
+    const moving = v => v != null && v >= 1024;   // at least 1 KB/s
+    // data-label is shown above each value in the phone layout
+    const cell = (cls, label, ...kids) => el("td", { class: cls, "data-label": label }, ...kids);
+    return el("tr", { class: "device" },
+      cell("c-host", "Device", el("span", { class: "host" }, p.host)),
+      cell("c-ip", "Tailscale IP", p.ip || "–"),
+      cell("c-state", "State", el("span", { class: "state" + (p.active ? " active" : "") },
+        el("span", { class: "dot", "aria-hidden": "true" }), p.active ? "Active" : "Idle")),
+      cell("c-hs" + (p.last_handshake ? "" : " dim"), "Last handshake", fmtTime(p.last_handshake) || "Never"),
+      cell("c-rxn num speed" + (moving(p.rx_now) ? " moving" : ""), "Received now", fmtRate(p.rx_now)),
+      cell("c-rxt num", "Received total", fmtGB(p.rx_total)),
+      cell("c-txn num speed" + (moving(p.tx_now) ? " moving" : ""), "Transmitted now", fmtRate(p.tx_now)),
+      cell("c-txt num", "Transmitted total", fmtGB(p.tx_total)),
+      cell("c-path", "Path", p.path.kind === "direct"
+        ? (p.path.where
+          ? el("span", { class: "path-direct" }, "Direct", el("span", { class: "path-addr" }, p.path.where))
+          : "Direct")
+        : el("span", { class: "dim" }, "Relay " + p.path.where)),
+      cell("c-mode", "Mode", p.mode
+        ? el("span", { class: "mode " + p.mode }, p.mode === "full" ? "Full VPN" : "Split")
+        : el("span", { class: "dim" }, "–")),
+      cell("c-ports ports", "Ports", ...(p.ports.length ? p.ports.map(x => el("span", { class: "port" }, x)) : [el("span", { class: "dim" }, "–")]))
+    );
+  }
+
+  function render(s) {
+    const peers = s.peers || [];
+
+    noticeEl.hidden = !(s.error || s.flows_error);
+    noticeEl.textContent = s.error || s.flows_error || "";
+
+    if (s.live_window) {
+      footerEl.textContent =
+        "Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until you reset them. " +
+        `Mode and ports show only traffic from the last ${s.live_window} seconds.`;
+    }
+
+    const active = peers.filter(p => p.active).length;
+    const full = peers.filter(p => p.mode === "full").length;
+    const people = new Set(peers.map(p => p.uid)).size;
+    summaryEl.replaceChildren(
+      el("strong", {}, String(active)), ` of ${peers.length} devices active now, `,
+      el("strong", {}, String(full)), " using the exit node, ",
+      el("strong", {}, String(people)), people === 1 ? " person" : " people"
+    );
+
+    // one tbody per person keeps every column aligned across groups
+    for (const tb of table.querySelectorAll("tbody")) tb.remove();
+    if (!peers.length) {
+      table.append(el("tbody", {}, el("tr", {}, el("td", { colspan: "11", class: "empty" },
+        s.error ? "No data while the error above persists." : "No other devices on the tailnet yet."))));
+      return;
+    }
+    // grouped by Tailscale user ID: two people can share a display name
+    const groups = new Map();
+    for (const p of peers) {
+      if (!groups.has(p.uid)) groups.set(p.uid, []);
+      groups.get(p.uid).push(p);
+    }
+    for (const [uid, devices] of groups) {
+      const user = devices[0].user;
+      const since = devices.map(d => d.since).filter(Boolean).sort()[0];
+      const btn = el("button", { type: "button", class: "reset" }, "Reset stats");
+      btn.addEventListener("click", () => resetUser(uid, user, btn));
+      const tb = el("tbody", {},
+        el("tr", { class: "person" }, el("td", { colspan: "11" },
+          el("div", { class: "person-head" },
+            el("span", {},
+              el("span", { class: "person-name" }, user),
+              el("span", { class: "person-count" }, devices.length === 1 ? "1 device" : `${devices.length} devices`)),
+            since ? el("span", { class: "person-since" }, "counting since " + fmtTime(since)) : null,
+            btn))));
+      for (const p of devices) tb.append(deviceRow(p));
+      table.append(tb);
+    }
+  }
+
+  let paused = false;   // don't redraw (and drop the button) while a confirm dialog is open
+  async function resetUser(uid, user, btn) {
+    paused = true;
+    const ok = confirm(`Reset the saved totals and last handshake for all of ${user}'s devices?`);
+    paused = false;
+    if (!ok) return;
+    btn.disabled = true;
+    try {
+      const r = await fetch("/api/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify({ uid }),
+      });
+      if (r.status === 401) { location.href = "/login"; return; }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+    } catch (e) {
+      alert("Couldn't reset the stats: " + e.message);
+      btn.disabled = false;
+    }
+  }
+
+  // poll only while the tab is visible: a hidden tab costs the server nothing,
+  // and with no viewers the server itself slows down to IDLE_INTERVAL
+  let lastOk = 0, timer = null;
+  function schedule(ms) {
+    clearTimeout(timer);
+    timer = document.hidden ? null : setTimeout(poll, ms);
+  }
+  document.addEventListener("visibilitychange", () => schedule(0));
+  async function poll() {
+    try {
+      const r = await fetch("/api/status", { cache: "no-store" });
+      if (r.status === 401) { location.href = "/login"; return; }   // session expired
+      if (!r.ok) throw new Error(r.status);
+      const s = await r.json();
+      if (!paused) render(s);
+      lastOk = Date.now();
+      updatedEl.classList.remove("stale");
+      updatedEl.textContent = s.updated ? "Updated " + fmtTime(s.updated, false) : "";
+    } catch {
+      updatedEl.classList.add("stale");
+      updatedEl.textContent = lastOk
+        ? "Can't reach the monitor. Showing data from " + fmtTime(new Date(lastOk).toISOString(), false) + ", retrying…"
+        : "Can't reach the monitor, retrying…";
+    }
+    schedule(1000);
+  }
+  schedule(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up · Tailnet peers</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+  <form method="post" action="/setup" class="card">
+    <h1>Create the first account</h1>
+    <p class="sub">There are no accounts yet. The setup code is in the container log: run <code>docker logs tsmon</code> on the server.</p>
+    __MESSAGE_HTML__
+    <label for="code">Setup code</label>
+    <input id="code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required autofocus>
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" required minlength="__MIN__">
+    <p class="hint">At least __MIN__ characters.</p>
+    <label for="confirm">Repeat password</label>
+    <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="__MIN__">
+    <button type="submit">Create account and sign in</button>
+  </form>
+</body>
+</html>

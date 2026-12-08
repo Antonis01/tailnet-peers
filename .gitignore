@@ -1,0 +1,9 @@
+# Python
+__pycache__/
+*.pyc
+
+# runtime data: saved stats, accounts (password hashes) and sessions
+data/
+
+# secrets: only env.example belongs in the repo
+.env

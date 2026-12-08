@@ -15,6 +15,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 # owned by root and read-only to tsmon, so a compromised process can't change its own code
 COPY app.py auth.py auth.css index.html login.html setup.html account.html ./
+COPY static ./static
 
 USER tsmon
 VOLUME /data

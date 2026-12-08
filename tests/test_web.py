@@ -1,4 +1,5 @@
 """The web server: setup, sign-in, account pages, the API, and security headers."""
+import json
 import re
 from unittest import mock
 
@@ -94,6 +95,37 @@ class LoginTest(ServerTest):
         self.assertEqual(self.request("GET", "/login")[0].status, 200)
         resp, _ = self.request("GET", "/auth.css")
         self.assertEqual(resp.getheader("Content-Type"), "text/css; charset=utf-8")
+
+    def test_home_screen_files_are_public(self):
+        # phones fetch the manifest and icons without the session cookie
+        for path, ctype in [("/manifest.webmanifest", "application/manifest+json"),
+                            ("/icon.svg", "image/svg+xml"), ("/icon-192.png", "image/png"),
+                            ("/icon-512.png", "image/png"), ("/icon-maskable-512.png", "image/png"),
+                            ("/apple-touch-icon.png", "image/png")]:
+            resp, _ = self.request("HEAD", path)          # HEAD: the helper decodes bodies as text
+            self.assertEqual(resp.status, 200, path)
+            self.assertEqual(resp.getheader("Content-Type"), ctype, path)
+
+    def test_manifest_icons_exist_and_pages_link_it(self):
+        manifest = json.loads(app.STATIC["/manifest.webmanifest"][0])
+        self.assertEqual(manifest["display"], "standalone")
+        for icon in manifest["icons"]:
+            self.assertIn(icon["src"], app.STATIC)
+        _, body = self.request("GET", "/login")
+        for tag in ['rel="manifest" href="/manifest.webmanifest"', 'rel="apple-touch-icon"',
+                    'name="apple-mobile-web-app-capable" content="yes"']:
+            self.assertIn(tag, body)
+        csp = self.request("GET", "/login")[0].getheader("Content-Security-Policy")
+        self.assertIn("manifest-src 'self'", csp)
+
+    def test_manifest_reveals_nothing_about_the_network(self):
+        text = app.STATIC["/manifest.webmanifest"][0].decode()
+        for leak in ["@", "100.", "192.168.", "ts.net", "http"]:
+            self.assertNotIn(leak, text)
+
+    def test_only_known_static_files_are_served(self):
+        for path in ["/static/icon.svg", "/../app.py", "/app.py", "/.env"]:
+            self.assertNotEqual(self.request("GET", path)[0].status, 200, path)
 
     def test_wrong_password_and_unknown_user_look_the_same(self):
         a, body_a = self.request("POST", "/login", form={"username": "alice", "password": "wrong"}, follow=True)
@@ -255,12 +287,14 @@ class HeadersTest(ServerTest):
         self.cookie, _ = self.sign_in()
 
     def test_security_headers_everywhere(self):
-        for path in ["/login", "/", "/account", "/api/status", "/auth.css"]:
+        for path in ["/login", "/", "/account", "/api/status", "/auth.css", "/manifest.webmanifest", "/icon.svg"]:
             resp, _ = self.request("GET", path, cookie=self.cookie)
             self.assertEqual(resp.getheader("X-Frame-Options"), "DENY", path)
             self.assertEqual(resp.getheader("X-Content-Type-Options"), "nosniff", path)
-            if path != "/auth.css":                    # the stylesheet may be cached, privately
+            if path.startswith("/api") or not path.split("/")[-1].count("."):
                 self.assertEqual(resp.getheader("Cache-Control"), "no-store", path)
+            else:                                      # stylesheet, icons, manifest: cached, privately
+                self.assertTrue(resp.getheader("Cache-Control").startswith("private, max-age="), path)
             csp = resp.getheader("Content-Security-Policy")
             self.assertIn("default-src 'none'", csp, path)
             self.assertIn("frame-ancestors 'none'", csp, path)

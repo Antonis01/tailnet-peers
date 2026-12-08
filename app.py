@@ -80,6 +80,10 @@ COOKIE_SECURE = env_bool("COOKIE_SECURE")   # true when served over HTTPS
 HERE = Path(__file__).parent
 PAGES = {name: (HERE / f"{name}.html").read_text() for name in ("index", "login", "setup", "account")}
 AUTH_CSS = (HERE / "auth.css").read_bytes()
+# logo, icons and web app manifest: public, so phones can fetch them for the home screen
+STATIC_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json"}
+STATIC = {f"/{f.name}": ((HERE / "static" / f.name).read_bytes(), STATIC_TYPES[f.suffix])
+          for f in sorted((HERE / "static").iterdir()) if f.suffix in STATIC_TYPES}
 # the __Host- prefix makes browsers refuse the cookie unless it is Secure, host-only and Path=/
 COOKIE = "__Host-tsmon" if COOKIE_SECURE else "tsmon_session"
 
@@ -617,7 +621,7 @@ class Handler(BaseHTTPRequestHandler):
         src = f"'nonce-{nonce}'" if nonce else "'none'"
         self.send_header("Content-Security-Policy",
                          f"default-src 'none'; script-src {src}; style-src 'self' {src}; "
-                         "img-src 'self' data:; connect-src 'self'; "
+                         "img-src 'self' data:; connect-src 'self'; manifest-src 'self'; "
                          "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         if COOKIE_SECURE:
             self.send_header("Strict-Transport-Security", "max-age=31536000")
@@ -734,6 +738,10 @@ class Handler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition("?")
         if path == "/auth.css":
             self._send(200, AUTH_CSS, "text/css; charset=utf-8", cache="private, max-age=3600")
+            return
+        if path in STATIC:
+            body, ctype = STATIC[path]
+            self._send(200, body, ctype, cache="private, max-age=86400")
             return
         if path == "/setup":
             if auth.has_users():

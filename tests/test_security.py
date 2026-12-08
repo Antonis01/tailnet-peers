@@ -229,6 +229,8 @@ class HardeningTest(ServerTest):
             self.assertEqual(resp.status, 421)
             resp, _ = self.request("GET", "/login", headers={"Host": "192.168.1.10:8095"})
             self.assertNotEqual(resp.status, 421)
+            for path in ["/auth.css", "/manifest.webmanifest", "/icon.svg"]:   # public files too
+                self.assertEqual(self.request("GET", path, headers={"Host": "evil.example"})[0].status, 421)
 
     def test_default_allowed_hosts(self):
         with mock.patch.multiple(app, BIND="192.168.1.10", PORT=8095):
@@ -359,7 +361,7 @@ class ReferrerPolicyTest(ServerTest):
     def test_every_page_lets_our_own_forms_through_and_tells_other_sites_nothing(self):
         self.make_user()
         cookie, _ = self.sign_in()
-        for path in ["/login", "/", "/account", "/api/status", "/auth.css"]:
+        for path in ["/login", "/", "/account", "/api/status", "/auth.css", "/manifest.webmanifest", "/icon.svg"]:
             resp, _ = self.request("GET", path, cookie=cookie)
             policy = resp.getheader("Referrer-Policy")
             self.assertIn(policy, self.SENDS_ORIGIN, path)

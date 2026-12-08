@@ -13,11 +13,24 @@ Devices are grouped by person. The page updates every second while it's open.
 
 It is a single Python program using only the standard library: no dependencies, about 30 MB of memory.
 
+## Contents
+
+- [Security and privacy](#security-and-privacy)
+- [Build and run with Docker](#build-and-run-with-docker)
+  1. [Share Tailscale's socket with tsmon](#1-share-tailscales-socket-with-tsmon)
+  2. [Get tsmon and configure it](#2-get-tsmon-and-configure-it)
+  3. [Create the data folder and start](#3-create-the-data-folder-and-start)
+  4. [Create your account](#4-create-your-account)
+  5. [Add it to your phone's home screen (optional)](#5-add-it-to-your-phones-home-screen-optional)
+  - [Updating](#updating)
+  - [Troubleshooting](#troubleshooting)
+- [Tests](#tests)
+
 ## Security and privacy
 
 **Sign-in**
 
-- Everything except the sign-in page needs an account. Passwords are at least 12 characters and stored only as scrypt hashes.
+- Everything except the sign-in page, its stylesheet, and the logo and app manifest used for the home screen needs an account. Those public files contain no data about your network. Passwords are at least 12 characters and stored only as scrypt hashes.
 - The first account is created on a setup page that needs a one-time code. The code is printed only in the container log, so nobody else on your network can claim the dashboard first.
 - An address is locked out for 15 minutes after 5 wrong attempts, and an account after 10 wrong attempts from anywhere.
 - Sign-ins survive restarts. Session tokens are stored only as hashes. Changing your password signs out your other devices, and the account page can sign you out everywhere.
@@ -177,6 +190,13 @@ There are no accounts at first. Create the first one in either of these ways.
 - Sign in at `http://<BIND>:<PORT>/` with your username and password.
 - **Account** (top right) is where you change your password, add or remove users, and sign out everywhere. Every user has the same access.
 - Forgotten all passwords? Stop tsmon, delete `data/users.json` and `data/sessions.json`, start it again, and use a new setup code. Saved stats are kept.
+
+### 5. Add it to your phone's home screen (optional)
+
+tsmon can be installed as an app with its own icon. It then opens full screen, without the browser's address bar.
+
+- **iPhone / iPad (Safari):** Share → **Add to Home Screen**. The app keeps its own sign-in, separate from Safari, so sign in once more inside it.
+- **Android (Chrome):** ⋮ → **Add to Home screen** (or **Install app**). Chrome only opens it as a full-screen app when tsmon is served over **HTTPS**, for example behind a reverse proxy. Over plain `http://` it's added as a shortcut that opens in a normal browser tab.
 
 ### Updating
 

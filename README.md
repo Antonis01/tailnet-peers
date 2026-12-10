@@ -11,7 +11,7 @@ For every device on the tailnet it shows:
 
 Devices are grouped by person. The page updates every second while it's open.
 
-It is a single Python program using only the standard library: no dependencies, about 30 MB of memory.
+It is a single Python program using only the standard library: no dependencies, about 15 MB of memory and a few percent of one CPU core.
 
 ## Contents
 

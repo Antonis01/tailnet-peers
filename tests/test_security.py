@@ -372,6 +372,10 @@ class ReferrerPolicyTest(ServerTest):
     def test_null_origin_is_still_refused(self):
         # sandboxed frames and some privacy tools send "null": it can't prove where a form came from
         self.make_user()
-        resp, _ = self.request("POST", "/login", form={"username": "alice", "password": PASSWORD},
-                               headers={"Origin": "null"})
+        self._patch(app, "_logged", {})            # the warning is logged once per message
+        out = io.StringIO()
+        with redirect_stdout(out):                 # keep the expected warning out of the test output
+            resp, _ = self.request("POST", "/login", form={"username": "alice", "password": PASSWORD},
+                                   headers={"Origin": "null"})
         self.assertEqual(resp.status, 403)
+        self.assertIn("refused a form from Origin 'null'", out.getvalue())

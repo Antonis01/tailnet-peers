@@ -24,7 +24,14 @@ __THEME_META_HTML__
     font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
     font-variant-numeric: tabular-nums;
   }
-  main { max-width: 1500px; margin: 0 auto; padding: 28px 24px 48px; }
+  /* the page is exactly one window tall: the header stays at the top, the notes and
+     licence line stay at the bottom, and only the list in between scrolls */
+  main {
+    max-width: 1500px; margin: 0 auto; padding: 28px 24px 14px;
+    height: 100vh; height: 100dvh;      /* dvh: the visible height on phones, minus browser bars */
+    display: flex; flex-direction: column;
+  }
+  header, .notice, footer, .legal { flex: none; }
 
   header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; margin-bottom: 20px; }
   h1 { font-size: 1.6rem; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
@@ -69,11 +76,16 @@ __THEME_META_HTML__
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 10px;
-    overflow-x: auto;
+    flex: 0 1 auto; min-height: 120px;  /* as tall as the list, at most the space that's left */
+    overflow: auto; overscroll-behavior: contain;
+    margin-bottom: 14px;
   }
   table { width: 100%; border-collapse: collapse; font-size: 0.875rem; white-space: nowrap; }
   th, td { padding: 9px 11px; text-align: left; }
-  th { font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); font-size: 0.8125rem; }
+  th { font-weight: 600; color: var(--muted); font-size: 0.8125rem; }
+  /* column headings stay visible while the list scrolls; the line under them is a shadow,
+     because a collapsed table border would scroll away from a sticky cell */
+  thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px var(--line); }
   td.num, th.num { text-align: right; }
 
   tbody + tbody tr.person td { border-top: 1px solid var(--line); }
@@ -141,14 +153,15 @@ __THEME_META_HTML__
 
   .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
 
-  footer { margin-top: 14px; color: var(--muted); font-size: 0.8125rem; max-width: 75ch; }
-  .legal { margin: 28px 0 0; color: var(--muted); font-size: 0.75rem; }
+  footer { margin-top: auto; color: var(--muted); font-size: 0.8125rem; max-width: 75ch; }
+  .legal { margin: 10px 0 0; color: var(--muted); font-size: 0.75rem; }
+  .list-note { display: none; }
   .legal a { color: inherit; }
   .legal a:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
 
   /* ---- phone layout: one card per device, grouped under each person ---- */
   @media (max-width: 760px) {
-    main { padding: 16px 12px 32px; }
+    main { padding: 16px 12px 10px; }
 
     header {
       display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
@@ -159,7 +172,11 @@ __THEME_META_HTML__
     .summary { grid-area: summary; }
     .updated { grid-area: updated; margin-left: 0; }
 
-    .table-wrap { background: none; border: 0; border-radius: 0; overflow: visible; }
+    .table-wrap { background: none; border: 0; border-radius: 0; margin-bottom: 10px; }
+    /* phones: the note sits at the end of the list, only the licence line stays at the bottom */
+    footer { display: none; }
+    .list-note { display: block; margin: 12px 2px 4px; color: var(--muted); font-size: 0.8125rem; }
+    .legal { margin-top: auto; }
     table, tbody, tr, td { display: block; }
     thead { display: none; }
     table { white-space: normal; }
@@ -258,6 +275,11 @@ __THEME_META_HTML__
         <tr><td colspan="11" class="empty">Waiting for the first sample…</td></tr>
       </tbody>
     </table>
+    <!-- the same note as the footer: phones show it here, at the end of the list; CSS hides whichever copy isn't used -->
+    <p class="list-note">
+    Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until you reset them.
+    Mode and ports show only traffic from the last 30 seconds.
+    </p>
   </div>
 
   <footer id="footer">
@@ -272,7 +294,7 @@ __THEME_META_HTML__
   const summaryEl = document.getElementById("summary");
   const updatedEl = document.getElementById("updated");
   const noticeEl = document.getElementById("notice");
-  const footerEl = document.getElementById("footer");
+  const noteEls = document.querySelectorAll("#footer, .list-note");
   const csrf = document.querySelector('meta[name="csrf"]').content;
 
   // close the profile menu on a click elsewhere or Escape
@@ -347,7 +369,7 @@ __THEME_META_HTML__
     noticeEl.textContent = s.error || s.flows_error || "";
 
     if (s.live_window) {
-      footerEl.textContent =
+      for (const n of noteEls) n.textContent =
         "Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until you reset them. " +
         `Mode and ports show only traffic from the last ${s.live_window} seconds.`;
     }

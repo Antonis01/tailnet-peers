@@ -2,6 +2,10 @@
 
 tsmon uses [semantic versioning](https://semver.org). The running version is shown at the bottom of every page.
 
+## 0.2.1 (2026-12-11)
+
+- The dashboard fits the window: the header and the licence line at the bottom stay in place, and only the list of people scrolls. On a computer the column headings and the note about the stats stay visible too; on phones that note sits at the end of the list.
+
 ## 0.2.0 (2026-12-10)
 
 - Profile icon with a menu for **Settings** and **Sign out**, in place of the Account and Sign out buttons.

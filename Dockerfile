@@ -6,7 +6,7 @@ FROM python:3.13-alpine
 LABEL org.opencontainers.image.title="tsmon" \
       org.opencontainers.image.source="https://github.com/Antonis01/tsmon" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-      org.opencontainers.image.version="0.2.0"
+      org.opencontainers.image.version="0.2.1"
 
 # conntrack reads the kernel connection table (live mode / ports). It is the only
 # program given CAP_NET_ADMIN, as a file capability, so tsmon itself runs as a

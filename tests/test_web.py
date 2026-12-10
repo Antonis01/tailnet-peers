@@ -1,8 +1,10 @@
 # Copyright (C) 2026 Antonis01
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The web server: setup, sign-in, account pages, the API, and security headers."""
+import io
 import json
 import re
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -166,10 +168,14 @@ class LoginTest(ServerTest):
         resp, _ = self.request("POST", "/login", json_body={"username": "alice", "password": PASSWORD})
         self.assertEqual(resp.status, 400)
 
-    def test_cross_site_post_is_refused(self):
-        resp, _ = self.request("POST", "/login", form={"username": "alice", "password": PASSWORD},
-                               headers={"Origin": "http://evil.example"})
+    def test_cross_site_post_is_refused_and_logged(self):
+        self._patch(app, "_logged", {})            # the warning is logged once per message
+        out = io.StringIO()
+        with redirect_stdout(out):                 # keep the expected warning out of the test output
+            resp, _ = self.request("POST", "/login", form={"username": "alice", "password": PASSWORD},
+                                   headers={"Origin": "http://evil.example"})
         self.assertEqual(resp.status, 403)
+        self.assertIn("refused a form from Origin 'http://evil.example'", out.getvalue())
 
     def test_logout_needs_csrf_and_ends_session(self):
         cookie, csrf = self.sign_in()

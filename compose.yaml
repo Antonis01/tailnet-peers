@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Antonis01
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 services:
   tsmon:
     build: .
@@ -52,6 +55,8 @@ services:
       - TSMON_USERNAME=admin
       - TSMON_PASSWORD=${TSMON_PASSWORD:-}
       - SESSION_HOURS=12 # how long a login lasts
+      # link to the source code shown on every page (AGPL). Change it only if you run a modified copy.
+      - SOURCE_URL=${SOURCE_URL:-https://github.com/Antonis01/tsmon}
       - COOKIE_SECURE=false # set to true if you serve it over HTTPS (e.g. behind a reverse proxy with a certificate)
     restart: unless-stopped
 networks: {}

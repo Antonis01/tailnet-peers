@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Antonis01
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Parsing of conntrack lines and Tailscale status: which traffic counts as live, and where it goes."""
 import unittest
 

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Antonis01
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Passwords must never come back out: not in a URL, a redirect, a page, a header,
 the log, a crash report, or a file on disk, whatever goes wrong.
 
@@ -206,13 +208,16 @@ class RedirectAfterPostTest(LeakTest):
             ("/account/password", {"csrf": csrf, "current": PASSWORD, "password": SECRET, "confirm": "no"}, cookie),
             ("/account/users/add", {"csrf": csrf, "username": "bob", "password": SECRET, "confirm": "no"}, cookie),
             ("/account/users/delete", {"csrf": csrf, "username": "alice"}, cookie),
+            ("/account/theme", {"csrf": csrf, "theme": SECRET}, cookie),
+            ("/account/theme", {"csrf": csrf, "theme": "oled"}, cookie),
+            ("/account/motion", {"csrf": csrf, "no_animations": SECRET}, cookie),
         ]
         for path, form, c in posts:
             resp, body = self.request("POST", path, form=form, cookie=c)
             self.assertEqual(resp.status, 303, path)
             self.assertEqual(body, "", path)
             location = resp.getheader("Location")
-            self.assertRegex(location, r"^/(login|account)\?m=[\w-]+$", path)
+            self.assertRegex(location, r"^/(login|account|account/appearance)\?m=[\w-]+$", path)
         self.assertNoLeak()
 
     def test_message_is_shown_once(self):

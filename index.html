@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="en">
+<!-- tsmon · Copyright (C) 2026 Antonis01 · SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en" data-theme="__THEME__" data-motion="__MOTION__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,47 +8,14 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#eceff3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#161e27" media="(prefers-color-scheme: dark)">
+__THEME_META_HTML__
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="tsmon">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="csrf" content="__CSRF__">
+<link rel="stylesheet" href="/themes.css">
 <style nonce="__NONCE__">
-  :root {
-    --bg: #eceff3;
-    --surface: #ffffff;
-    --ink: #18212b;
-    --muted: #5e6b78;
-    --line: #d6dce3;
-    --group: #f4f6f8;
-    --live: #1d7a54;
-    --live-soft: #e3f2ea;
-    --exit: #9a4f12;
-    --exit-soft: #f7ebdf;
-    --warn: #a3321f;
-    --warn-soft: #f9e6e2;
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #161e27;
-      --surface: #1d2733;
-      --ink: #e3e8ee;
-      --muted: #94a2b1;
-      --line: #2f3c4a;
-      --group: #232f3c;
-      --live: #57c592;
-      --live-soft: #1d3a2f;
-      --exit: #e6a160;
-      --exit-soft: #3d2c1d;
-      --warn: #f08a76;
-      --warn-soft: #3f2420;
-      color-scheme: dark;
-    }
-  }
-
   * { box-sizing: border-box; }
   body {
     margin: 0;
@@ -64,12 +32,32 @@
   .summary strong { color: var(--ink); font-weight: 600; }
   .updated { margin-left: auto; color: var(--muted); font-size: 0.875rem; }
   .updated.stale { color: var(--warn); }
-  .signout { margin: 0; display: flex; align-items: center; gap: 8px; }
-  .signout button, .signout a {
-    font: inherit; font-size: 0.875rem; color: var(--ink); cursor: pointer; text-decoration: none;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px;
+  /* profile icon with a dropdown: Settings and Sign out */
+  .profile { position: relative; align-self: center; }
+  .profile summary {
+    list-style: none; cursor: pointer; display: grid; place-items: center;
+    width: 34px; height: 34px; border-radius: 50%;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line);
   }
-  .signout button:focus-visible, .signout a:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+  .profile summary::-webkit-details-marker { display: none; }
+  .profile summary:hover, .profile[open] summary { border-color: var(--muted); }
+  .profile summary svg { width: 18px; height: 18px; }
+  .menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 200px;
+    padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  }
+  .menu-user { margin: 0; padding: 6px 10px 8px; color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .menu-user strong { color: var(--ink); font-weight: 600; }
+  .menu form { margin: 0; }
+  .menu a, .menu button {
+    display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 5px; text-align: left;
+    font: inherit; font-size: 0.875rem; color: var(--ink); background: none; text-decoration: none; cursor: pointer;
+  }
+  .menu a:hover, .menu button:hover { background: var(--group); }
+  .menu button { color: var(--warn); }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+  .profile summary:focus-visible, .menu a:focus-visible, .menu button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
 
   .notice {
     margin: 0 0 16px; padding: 10px 14px; border-radius: 6px;
@@ -94,6 +82,17 @@
     padding-top: 11px; padding-bottom: 11px;
   }
   .person-name { font-weight: 650; font-size: 0.95rem; }
+  tr.person { cursor: pointer; }
+  .person-toggle {
+    display: inline-flex; align-items: center; gap: 8px; padding: 0; margin: 0;
+    font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer;
+  }
+  .person-toggle:focus-visible { outline: 2px solid var(--live); outline-offset: 3px; border-radius: 4px; }
+  .chevron { width: 16px; height: 16px; flex: none; color: var(--muted); transition: transform 0.3s ease; }
+  tbody.open .chevron { transform: rotate(90deg); }
+  /* lit when any of the person's devices is active */
+  .person-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; border: 1.5px solid var(--muted); }
+  .person-dot.on { background: var(--live); border-color: var(--live); }
   .person-count { color: var(--muted); margin-left: 10px; }
   .person-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
   .person-since { color: var(--muted); font-size: 0.8125rem; }
@@ -106,6 +105,17 @@
   .reset:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
 
   tr.device td { border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+
+  /* collapsed groups: every cell's content sits in .cell-clip > .cell-in, and the clip's
+     single grid row animates between 0fr and 1fr, so rows slide open and shut smoothly */
+  tr.device td { transition: padding 0.3s ease, border-top-width 0.3s ease, visibility 0s; }
+  .cell-clip { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.3s ease; }
+  .cell-in { min-height: 0; overflow: hidden; }
+  tbody:not(.open) tr.device td {
+    padding-top: 0; padding-bottom: 0; border-top-width: 0; visibility: hidden;
+    transition: padding 0.3s ease, border-top-width 0.3s ease, visibility 0s 0.3s;
+  }
+  tbody:not(.open) .cell-clip { grid-template-rows: 0fr; }
   tr.device td:first-child { padding-left: 28px; }
   .host { font-weight: 550; }
   .dim { color: var(--muted); }
@@ -132,6 +142,9 @@
   .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
 
   footer { margin-top: 14px; color: var(--muted); font-size: 0.8125rem; max-width: 75ch; }
+  .legal { margin: 28px 0 0; color: var(--muted); font-size: 0.75rem; }
+  .legal a { color: inherit; }
+  .legal a:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
 
   /* ---- phone layout: one card per device, grouped under each person ---- */
   @media (max-width: 760px) {
@@ -139,10 +152,10 @@
 
     header {
       display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
-      grid-template-areas: "title signout" "summary summary" "updated updated";
+      grid-template-areas: "title profile" "summary summary" "updated updated";
     }
     h1 { grid-area: title; font-size: 1.4rem; }
-    .signout { grid-area: signout; }
+    .profile { grid-area: profile; }
     .summary { grid-area: summary; }
     .updated { grid-area: updated; margin-left: 0; }
 
@@ -169,11 +182,13 @@
       padding: 14px 16px; margin-bottom: 10px;
     }
     tr.device td, tr.device td:first-child { padding: 0; border: 0; text-align: left; }
-    tr.device td::before {
+    tr.device .cell-in::before {
       content: attr(data-label); display: block;
       color: var(--muted); font-size: 0.75rem; font-weight: 500; margin-bottom: 1px;
     }
-    tr.device td.c-host::before, tr.device td.c-state::before { content: none; }
+    tr.device td.c-host .cell-in::before, tr.device td.c-state .cell-in::before { content: none; }
+    tr.device { transition: padding 0.3s ease, margin 0.3s ease, row-gap 0.3s ease, border-width 0.3s ease; }
+    tbody:not(.open) tr.device { padding-top: 0; padding-bottom: 0; margin-bottom: 0; row-gap: 0; border-width: 0; }
 
     .c-host  { grid-area: host; align-self: center; }
     .c-host .host { font-size: 1.05rem; font-weight: 650; }
@@ -190,6 +205,10 @@
     td.ports { min-width: 0; max-width: none; }
     .empty { padding: 28px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    tr.device, tr.device td, .cell-clip, .chevron { transition: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -198,11 +217,22 @@
     <h1>tsmon</h1>
     <p class="summary" id="summary">Loading…</p>
     <span class="updated" id="updated"></span>
-    <form method="post" action="/logout" class="signout">
-      <input type="hidden" name="csrf" value="__CSRF__">
-      <a href="/account" title="Signed in as __USER__">Account</a>
-      <button type="submit">Sign out</button>
-    </form>
+    <details class="profile" id="profile">
+      <summary aria-label="Account menu" title="Signed in as __USER__">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>
+        </svg>
+      </summary>
+      <div class="menu">
+        <p class="menu-user">Signed in as <strong>__USER__</strong></p>
+        <hr>
+        <a href="/account">Settings</a>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf" value="__CSRF__">
+          <button type="submit">Sign out</button>
+        </form>
+      </div>
+    </details>
   </header>
 
   <p class="notice" id="notice" hidden></p>
@@ -234,6 +264,7 @@
     Received and transmitted are from the homelab's side. Totals and last handshake are saved and kept until you reset them.
     Mode and ports show only traffic from the last 30 seconds.
   </footer>
+  <p class="legal"><a href="__SOURCE_URL__" target="_blank" rel="noopener noreferrer">tsmon</a> __VERSION__ · Copyright © 2026 Antonis01 · Free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL v3 or later</a>, with no warranty.</p>
 </main>
 
 <script nonce="__NONCE__">
@@ -244,6 +275,13 @@
   const footerEl = document.getElementById("footer");
   const csrf = document.querySelector('meta[name="csrf"]').content;
 
+  // close the profile menu on a click elsewhere or Escape
+  const profile = document.getElementById("profile");
+  document.addEventListener("click", e => { if (profile.open && !profile.contains(e.target)) profile.open = false; });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && profile.open) { profile.open = false; profile.querySelector("summary").focus(); }
+  });
+
   // build DOM nodes without innerHTML: hostnames and emails come from other people's tailnets
   function el(tag, props = {}, ...children) {
     const n = document.createElement(tag);
@@ -251,6 +289,13 @@
       if (k === "class") n.className = v; else n.setAttribute(k, v);
     }
     for (const c of children) if (c != null) n.append(c);
+    return n;
+  }
+
+  function svg(tag, attrs, ...children) {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    n.append(...children);
     return n;
   }
 
@@ -270,8 +315,9 @@
 
   function deviceRow(p) {
     const moving = v => v != null && v >= 1024;   // at least 1 KB/s
-    // data-label is shown above each value in the phone layout
-    const cell = (cls, label, ...kids) => el("td", { class: cls, "data-label": label }, ...kids);
+    // data-label is shown above each value in the phone layout; the two wrappers let the row collapse
+    const cell = (cls, label, ...kids) => el("td", { class: cls, "data-label": label },
+      el("div", { class: "cell-clip" }, el("div", { class: "cell-in", "data-label": label }, ...kids)));
     return el("tr", { class: "device" },
       cell("c-host", "Device", el("span", { class: "host" }, p.host)),
       cell("c-ip", "Tailscale IP", p.ip || "–"),
@@ -333,20 +379,43 @@
       const since = devices.map(d => d.since).filter(Boolean).sort()[0];
       const btn = el("button", { type: "button", class: "reset" }, "Reset stats");
       btn.addEventListener("click", () => resetUser(uid, user, btn));
-      const tb = el("tbody", {},
-        el("tr", { class: "person" }, el("td", { colspan: "11" },
+      const online = devices.some(d => d.active);
+      const open = expanded.has(uid);
+      const chevron = svg("svg", { viewBox: "0 0 16 16", class: "chevron", "aria-hidden": "true" },
+        svg("path", { d: "M6 3.5 10.5 8 6 12.5", fill: "none", stroke: "currentColor", "stroke-width": "2",
+                      "stroke-linecap": "round", "stroke-linejoin": "round" }));
+      const head = el("tr", { class: "person" }, el("td", { colspan: "11" },
           el("div", { class: "person-head" },
-            el("span", {},
-              el("span", { class: "person-name" }, user),
-              el("span", { class: "person-count" }, devices.length === 1 ? "1 device" : `${devices.length} devices`)),
+            el("button", { type: "button", class: "person-toggle", "aria-expanded": String(open) },
+              chevron,
+              el("span", { class: "person-dot" + (online ? " on" : ""), title: online ? "Online" : "No active devices" }),
+              el("span", {},
+                el("span", { class: "person-name" }, user),
+                el("span", { class: "person-count" }, devices.length === 1 ? "1 device" : `${devices.length} devices`))),
             since ? el("span", { class: "person-since" }, "counting since " + fmtTime(since)) : null,
-            btn))));
+            btn)));
+      const tb = el("tbody", { class: open ? "open" : "" }, head);
+      // the whole bar toggles, except the reset button
+      head.addEventListener("click", e => { if (!e.target.closest(".reset")) toggle(uid, tb); });
       for (const p of devices) tb.append(deviceRow(p));
       table.append(tb);
     }
   }
 
   let paused = false;   // don't redraw (and drop the button) while a confirm dialog is open
+  let animatingUntil = 0;   // don't redraw mid-animation either: it would cut the slide short
+
+  // which people are expanded: kept across redraws and reloads, collapsed by default
+  const expanded = new Set(JSON.parse(localStorage.getItem("tsmon-expanded") || "[]"));
+  function toggle(uid, tb) {
+    const open = !expanded.has(uid);
+    if (open) expanded.add(uid); else expanded.delete(uid);
+    localStorage.setItem("tsmon-expanded", JSON.stringify([...expanded]));
+    tb.classList.toggle("open", open);
+    tb.querySelector(".person-toggle").setAttribute("aria-expanded", String(open));
+    // with animations off the rows switch at once, so there's nothing to wait for
+    if (document.documentElement.dataset.motion !== "off") animatingUntil = Date.now() + 350;
+  }
   async function resetUser(uid, user, btn) {
     paused = true;
     const ok = confirm(`Reset the saved totals and last handshake for all of ${user}'s devices?`);
@@ -381,7 +450,7 @@
       if (r.status === 401) { location.href = "/login"; return; }   // session expired
       if (!r.ok) throw new Error(r.status);
       const s = await r.json();
-      if (!paused) render(s);
+      if (!paused && Date.now() >= animatingUntil) render(s);
       lastOk = Date.now();
       updatedEl.classList.remove("stale");
       updatedEl.textContent = s.updated ? "Updated " + fmtTime(s.updated, false) : "";

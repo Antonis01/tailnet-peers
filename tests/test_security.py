@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Antonis01
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Privacy (no emails or public IPs leak), the Tailscale socket client, resource use, and
 web-server hardening (Host allowlist, malformed requests, slow clients, connection cap)."""
 import http.client

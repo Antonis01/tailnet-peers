@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Antonis01
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Accounts, password hashing, sessions and sign-in throttling (auth.py)."""
 import json
 import os

@@ -1,0 +1,136 @@
+/* tsmon · Copyright (C) 2026 Antonis01 · SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Colour themes for every tsmon page. The server sets data-theme on <html> from the
+   signed-in user's choice; signed-out pages use classic. The appearance tab also puts
+   data-theme on each preview, so a preview always shows its own colours.
+
+   --live / --live-soft    active, moving traffic, "Split" mode, main buttons
+   --exit / --exit-soft    "Full VPN" mode
+   --warn / --warn-soft    errors, reset and remove buttons
+   --accent-ink            text on a --live button */
+
+:root, [data-theme="classic"] {
+  --bg: #eceff3;
+  --surface: #ffffff;
+  --group: #f4f6f8;
+  --ink: #18212b;
+  --muted: #5e6b78;
+  --line: #d6dce3;
+  --live: #1d7a54;
+  --live-soft: #e3f2ea;
+  --exit: #9a4f12;
+  --exit-soft: #f7ebdf;
+  --warn: #a3321f;
+  --warn-soft: #f9e6e2;
+  --accent-ink: #ffffff;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root, [data-theme="classic"] {
+    --bg: #161e27;
+    --surface: #1d2733;
+    --group: #232f3c;
+    --ink: #e3e8ee;
+    --muted: #94a2b1;
+    --line: #2f3c4a;
+    --live: #57c592;
+    --live-soft: #1d3a2f;
+    --exit: #e6a160;
+    --exit-soft: #3d2c1d;
+    --warn: #f08a76;
+    --warn-soft: #3f2420;
+    --accent-ink: #0f241a;
+    color-scheme: dark;
+  }
+}
+
+[data-theme="oled"] {
+  --bg: #000000;
+  --surface: #000000;
+  --group: #0e0e0e;
+  --ink: #e6e6e6;
+  --muted: #8c8c8c;
+  --line: #262626;
+  --live: #4fd18f;
+  --live-soft: #0f2a1d;
+  --exit: #f0a35e;
+  --exit-soft: #2e1f10;
+  --warn: #ff7b6b;
+  --warn-soft: #321612;
+  --accent-ink: #000000;
+  color-scheme: dark;
+}
+
+[data-theme="white"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --group: #f6f7f8;
+  --ink: #111111;
+  --muted: #646a70;
+  --line: #e2e4e7;
+  --live: #17734d;
+  --live-soft: #e5f3ec;
+  --exit: #95490d;
+  --exit-soft: #f8ece0;
+  --warn: #b0301c;
+  --warn-soft: #fbe8e4;
+  --accent-ink: #ffffff;
+  color-scheme: light;
+}
+
+[data-theme="gruvbox-light"] {
+  --bg: #f2e5bc;
+  --surface: #fbf1c7;
+  --group: #ebdbb2;
+  --ink: #3c3836;
+  --muted: #665c54;
+  --line: #d5c4a1;
+  --live: #615d08;
+  --live-soft: #ebe5b6;
+  --exit: #983202;
+  --exit-soft: #f5dcbc;
+  --warn: #9d0006;
+  --warn-soft: #f5d3c2;
+  --accent-ink: #fbf1c7;
+  color-scheme: light;
+}
+
+[data-theme="gruvbox-dark"] {
+  --bg: #1d2021;
+  --surface: #282828;
+  --group: #32302f;
+  --ink: #ebdbb2;
+  --muted: #a89984;
+  --line: #3c3836;
+  --live: #b8bb26;
+  --live-soft: #3a3b19;
+  --exit: #fe8019;
+  --exit-soft: #46301b;
+  --warn: #fc6a56;
+  --warn-soft: #3d1f1a;
+  --accent-ink: #1d2021;
+  color-scheme: dark;
+}
+
+[data-theme="catppuccin-macchiato"] {
+  --bg: #1e2030;
+  --surface: #24273a;
+  --group: #2b2f45;
+  --ink: #cad3f5;
+  --muted: #a5adcb;
+  --line: #363a4f;
+  --live: #a6da95;
+  --live-soft: #2f3f3a;
+  --exit: #f5a97f;
+  --exit-soft: #473a3c;
+  --warn: #ed8796;
+  --warn-soft: #46313f;
+  --accent-ink: #1e2030;
+  color-scheme: dark;
+}
+
+/* Settings → Appearance → Disable animations: nothing moves, on any page */
+[data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}

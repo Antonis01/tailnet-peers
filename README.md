@@ -25,15 +25,16 @@ It is a single Python program using only the standard library: no dependencies, 
   - [Updating](#updating)
   - [Troubleshooting](#troubleshooting)
 - [Tests](#tests)
+- [License](#license)
 
 ## Security and privacy
 
 **Sign-in**
 
-- Everything except the sign-in page, its stylesheet, and the logo and app manifest used for the home screen needs an account. Those public files contain no data about your network. Passwords are at least 12 characters and stored only as scrypt hashes.
+- Everything needs an account except the sign-in page, the first-run setup page (until the first account exists), their stylesheets, and the logo and app manifest used for the home screen. Those public files contain no data about your network. Passwords are at least 12 characters and stored only as scrypt hashes.
 - The first account is created on a setup page that needs a one-time code. The code is printed only in the container log, so nobody else on your network can claim the dashboard first.
 - An address is locked out for 15 minutes after 5 wrong attempts, and an account after 10 wrong attempts from anywhere.
-- Sign-ins survive restarts. Session tokens are stored only as hashes. Changing your password signs out your other devices, and the account page can sign you out everywhere.
+- Sign-ins survive restarts. Session tokens are stored only as hashes. Changing your password signs out your other devices, and **Settings → Account** can sign you out everywhere.
 
 **Passwords never leak**
 
@@ -57,8 +58,8 @@ It is a single Python program using only the standard library: no dependencies, 
 **Container**
 
 - No Docker socket: tsmon reads Tailscale's status through Tailscale's own socket, as a normal user, which Tailscale limits to read-only. The socket sits in a folder only root and tsmon can open.
-- Runs as user 1000. The filesystem is read-only except `/data`, and all Linux capabilities are dropped.
-- The only privileged program is `conntrack`, which gets one network capability to read the connection table.
+- Runs as user 1000. The filesystem is read-only except `/data`, and every Linux capability is dropped except `NET_ADMIN`.
+- Only the `conntrack` program can use `NET_ADMIN`, to read the connection table. tsmon itself runs with no capabilities.
 - CPU, memory and process limits are set, and logs are size-capped.
 - Data files are readable only by the tsmon user.
 
@@ -161,7 +162,7 @@ mkdir -p data && sudo chown -R 1000:1000 data
 sudo docker compose up -d --build
 ```
 
-The `data` folder holds the saved stats, the accounts (password hashes only) and sign-in sessions. Back it up if you want to keep them.
+The `data` folder holds the saved stats, the accounts (password hashes, never passwords, plus each user's appearance settings) and sign-in sessions. Back it up if you want to keep them.
 
 ### 4. Create your account
 
@@ -188,7 +189,9 @@ There are no accounts at first. Create the first one in either of these ways.
 **After that:**
 
 - Sign in at `http://<BIND>:<PORT>/` with your username and password.
-- **Account** (top right) is where you change your password, add or remove users, and sign out everywhere. Every user has the same access.
+- The profile icon (top right) opens **Settings** and **Sign out**.
+- **Settings → Account** is where you change your password, add or remove users, and sign out everywhere. Every user has the same access.
+- **Settings → Appearance** picks a theme: Classic (light or dark, following your device), OLED black, White, Gruvbox light, Gruvbox dark or Catppuccin Macchiato. It can also **disable animations** on every page. Both are saved to your account, so they follow you to every device.
 - Forgotten all passwords? Stop tsmon, delete `data/users.json` and `data/sessions.json`, start it again, and use a new setup code. Saved stats are kept.
 
 ### 5. Add it to your phone's home screen (optional)
@@ -206,7 +209,7 @@ git pull
 sudo docker compose up -d --build
 ```
 
-Your `.env` and `data` folder are kept.
+Your `.env` and `data` folder are kept. [CHANGELOG.md](CHANGELOG.md) lists what changed in each version, and the running version is shown at the bottom of every page.
 
 ### Troubleshooting
 
@@ -224,3 +227,11 @@ python3 -m unittest discover -s tests
 ```
 
 GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests on Python 3.12 and 3.13. It also builds the image and starts it locked down, the same way `compose.yaml` runs it.
+
+## License
+
+tsmon is free software: you can redistribute it and/or modify it under the terms of the [GNU Affero General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes with **no warranty**. See the [LICENSE](LICENSE) file for the full terms.
+
+Copyright (C) 2026 Antonis01
+
+Every page links to this repository, because the AGPL asks that everyone using tsmon over a network can get its source code. If you run a modified version for other people, publish your changes and set `SOURCE_URL` in `compose.yaml` to where they are.

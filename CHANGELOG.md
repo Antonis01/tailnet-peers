@@ -1,0 +1,18 @@
+# Changelog
+
+tsmon uses [semantic versioning](https://semver.org). The running version is shown at the bottom of every page.
+
+## 0.2.0 (2026-12-10)
+
+- Profile icon with a menu for **Settings** and **Sign out**, in place of the Account and Sign out buttons.
+- Settings has two tabs: **Account** (as before) and **Appearance**.
+- Themes: Classic, OLED black, White, Gruvbox light, Gruvbox dark and Catppuccin Macchiato. Saved per user.
+- Option to disable animations on every page. Saved per user.
+- Each person's devices fold away under their name, with a smooth expand and collapse. A green dot shows when any of their devices is active.
+- Licence notice and a link to the source code on every page (AGPL-3.0-or-later).
+
+## 0.1.0 (2026-12-08)
+
+- First release: live view of tailnet devices grouped by person, with bandwidth, path, mode and ports, accounts and sign-in.
+- Renamed from "Tailnet peers" to tsmon.
+- Logo, and support for adding tsmon to the home screen on iPhone and Android.

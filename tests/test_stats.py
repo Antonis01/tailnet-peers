@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Antonis01
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Saved bandwidth totals and last handshake: accumulation, restarts, reset, and collect()."""
 import json
 from unittest import mock

@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+# tsmon - a live view of who is connected to a homelab's tailnet
+# Copyright (C) 2026 Antonis01
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+# PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program. If not, see <https://www.gnu.org/licenses/>.
 """tsmon web - live view of the Tailscale peers connected to this homelab.
 
 A background thread reads Tailscale's status from tailscaled's local API socket
@@ -9,6 +24,8 @@ sign-in and first-run setup pages requires a signed-in session (see auth.py).
 Privacy: login emails and peers' public IP addresses are not sent to the browser,
 stored or logged unless SHOW_EMAILS / SHOW_PUBLIC_IPS are turned on.
 """
+__version__ = "0.2.0"
+
 import hmac
 import html
 import http.client
@@ -45,6 +62,15 @@ VIEWER_TIMEOUT = 10               # a viewer counts as gone this many seconds af
 LIVE_WINDOW = int(os.environ.get("LIVE_WINDOW", "30"))
 STATS_FILE = Path(os.environ.get("STATS_FILE", "/data/stats.json"))
 SAVE_EVERY = 60                   # seconds between writes of the stats file (also written on stop)
+# where the source code is (AGPL section 13: everyone using tsmon over the network is
+# offered it). Point it at your own copy if you run a modified version.
+def source_url(value, default="https://github.com/Antonis01/tsmon"):
+    """SOURCE_URL if it is a web address, else this project's repository."""
+    value = (value or "").strip()
+    return value if value.startswith(("https://", "http://")) else default
+
+
+SOURCE_URL = source_url(os.environ.get("SOURCE_URL"))
 SHOW_EMAILS = env_bool("SHOW_EMAILS")
 SHOW_PUBLIC_IPS = env_bool("SHOW_PUBLIC_IPS")
 MAX_CONNECTIONS = 32              # simultaneous HTTP connections; more are dropped
@@ -78,12 +104,23 @@ BOOT_PASSWORD = os.environ.get("TSMON_PASSWORD", "")
 COOKIE_SECURE = env_bool("COOKIE_SECURE")   # true when served over HTTPS
 
 HERE = Path(__file__).parent
-PAGES = {name: (HERE / f"{name}.html").read_text() for name in ("index", "login", "setup", "account")}
+PAGES = {name: (HERE / f"{name}.html").read_text()
+         for name in ("index", "login", "setup", "account", "appearance")}
 AUTH_CSS = (HERE / "auth.css").read_bytes()
 # logo, icons and web app manifest: public, so phones can fetch them for the home screen
-STATIC_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json"}
+STATIC_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".css": "text/css; charset=utf-8",
+                ".webmanifest": "application/manifest+json"}
 STATIC = {f"/{f.name}": ((HERE / "static" / f.name).read_bytes(), STATIC_TYPES[f.suffix])
           for f in sorted((HERE / "static").iterdir()) if f.suffix in STATIC_TYPES}
+# colour themes (defined in static/themes.css): id -> (name, note, phone status bar colour)
+THEMES = {
+    "classic": ("Classic", "Light or dark, following your device", None),
+    "oled": ("OLED black", "Pure black, dark", "#000000"),
+    "white": ("White", "Pure white, light", "#ffffff"),
+    "gruvbox-light": ("Gruvbox light", "Warm retro, light", "#f2e5bc"),
+    "gruvbox-dark": ("Gruvbox dark", "Warm retro, dark", "#1d2021"),
+    "catppuccin-macchiato": ("Catppuccin Macchiato", "Soft pastels, dark", "#1e2030"),
+}
 # the __Host- prefix makes browsers refuse the cookie unless it is Secure, host-only and Path=/
 COOKIE = "__Host-tsmon" if COOKIE_SECURE else "tsmon_session"
 
@@ -491,10 +528,25 @@ def bootstrap():
     print(f"no accounts yet: open /setup and enter setup code {setup_code}", flush=True)
 
 
-def page(name, nonce, **values):
+def theme_meta_html(theme):
+    """The phone status bar colour for a theme: classic follows the device's light/dark mode."""
+    color = THEMES[theme][2]
+    if color:
+        return f'<meta name="theme-color" content="{color}">'
+    return ('<meta name="theme-color" content="#eceff3" media="(prefers-color-scheme: light)">\n'
+            '<meta name="theme-color" content="#161e27" media="(prefers-color-scheme: dark)">')
+
+
+def page(name, nonce, theme="classic", animations=True, **values):
     """Fill a page template. Values are HTML-escaped unless the key ends in _html."""
+    theme = theme if theme in THEMES else "classic"
     values = {k.upper(): v if k.endswith("_html") else html.escape(v) for k, v in values.items()}
     values["NONCE"] = nonce
+    values["THEME"] = theme
+    values["MOTION"] = "on" if animations else "off"
+    values["SOURCE_URL"] = html.escape(SOURCE_URL)
+    values["VERSION"] = __version__
+    values["THEME_META_HTML"] = theme_meta_html(theme)
     # one pass, so text inside a value (e.g. a username like __CSRF__) is never substituted again
     return re.sub(r"__([A-Z_]+?)__", lambda m: values.get(m.group(1), m.group(0)), PAGES[name]).encode()
 
@@ -721,7 +773,29 @@ class Handler(BaseHTTPRequestHandler):
                           f'<button type="submit" class="danger small">Remove</button></form>')
             rows.append(f"<li><span>{html.escape(u)}</span>{action}</li>")
         self._html(200, "account", csrf=sess["csrf"], user=me, users_html="".join(rows),
-                   message_html=message_html_, min=str(auth.MIN_PASSWORD))
+                   message_html=message_html_, min=str(auth.MIN_PASSWORD), **self._look(sess))
+
+    def _appearance(self, sess, message_html_=""):
+        current = auth.get_theme(sess["user"])
+        cards = []
+        for tid, (label, note, _) in THEMES.items():
+            checked = " checked" if tid == current else ""
+            # the preview carries its own data-theme, so it shows that theme's colours
+            cards.append(
+                f'<label class="theme"><input type="radio" name="theme" value="{tid}"{checked}>'
+                f'<span class="theme-card"><span class="preview" data-theme="{tid}" aria-hidden="true">'
+                f'<span class="bar"><span></span>tsmon</span>'
+                f'<span class="chips"><i class="a">Split</i><i class="b">Full VPN</i><i class="c">Reset</i></span>'
+                f'</span><span class="theme-name">{html.escape(label)} <small>{html.escape(note)}</small></span>'
+                f'</span></label>')
+        self._html(200, "appearance", csrf=sess["csrf"], user=sess["user"], themes_html="".join(cards),
+                   message_html=message_html_, **self._look(sess),
+                   no_animations_html="" if auth.get_animations(sess["user"]) else " checked")
+
+    @staticmethod
+    def _look(sess):
+        """The signed-in user's appearance settings, for page()."""
+        return {"theme": auth.get_theme(sess["user"]), "animations": auth.get_animations(sess["user"])}
 
     # ---- GET ----
 
@@ -761,12 +835,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._html(200, "login", message_html=take_flash("login", query))
         elif path in ("/", "/index.html"):
             if sess:
-                self._html(200, "index", csrf=sess["csrf"], user=sess["user"])
+                self._html(200, "index", csrf=sess["csrf"], user=sess["user"], **self._look(sess))
             else:
                 self._redirect("/login")
         elif path == "/account":
             if sess:
                 self._account(sess, take_flash("account", query))
+            else:
+                self._redirect("/login")
+        elif path == "/account/appearance":
+            if sess:
+                self._appearance(sess, take_flash("account/appearance", query))
             else:
                 self._redirect("/login")
         elif path == "/api/status":
@@ -805,7 +884,7 @@ class Handler(BaseHTTPRequestHandler):
             self._setup(form)
         elif path == "/login":
             self._login(form)
-        elif path in ("/logout", "/account/password", "/account/logout-all",
+        elif path in ("/logout", "/account/password", "/account/logout-all", "/account/theme", "/account/motion",
                       "/account/users/add", "/account/users/delete"):
             sess = self._session()
             if not sess:
@@ -864,6 +943,20 @@ class Handler(BaseHTTPRequestHandler):
     def _account_logout_all(self, sess, form):
         auth.end_sessions(sess["user"])
         self._redirect("/login", [self._cookie("", 0)])
+
+    def _account_theme(self, sess, form):
+        theme = form.get("theme", "")
+        if theme not in THEMES:
+            self._done("account/appearance", "Choose one of the themes.")
+            return
+        auth.set_theme(sess["user"], theme)
+        self._done("account/appearance", f"Theme set to {THEMES[theme][0]}.", ok=True)
+
+    def _account_motion(self, sess, form):
+        # a checked box sends no_animations=on; an unchecked one sends nothing
+        on = form.get("no_animations") != "on"
+        auth.set_animations(sess["user"], on)
+        self._done("account/appearance", "Animations turned on." if on else "Animations turned off.", ok=True)
 
     def _account_password(self, sess, form):
         me = sess["user"]

@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- tsmon · Copyright (C) 2026 Antonis01 · SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en" data-theme="__THEME__" data-motion="__MOTION__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appearance · tsmon</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+__THEME_META_HTML__
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="tsmon">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/auth.css">
+</head>
+<body>
+<main class="account">
+  <div class="topline">
+    <h1>Settings</h1>
+    <a href="/">← Back to peers</a>
+  </div>
+  <nav class="tabs" aria-label="Settings">
+    <a href="/account">Account</a>
+    <a href="/account/appearance" aria-current="page">Appearance</a>
+  </nav>
+  __MESSAGE_HTML__
+
+  <form method="post" action="/account/theme" class="card" id="theme-form">
+    <h2>Theme</h2>
+    <p class="sub">Saved to your account, so it follows you to every device you sign in on.</p>
+    <input type="hidden" name="csrf" value="__CSRF__">
+    <fieldset class="themes">
+      <legend class="visually-hidden">Choose a theme</legend>
+      __THEMES_HTML__
+    </fieldset>
+    <button type="submit" class="save-theme">Save theme</button>
+  </form>
+
+  <form method="post" action="/account/motion" class="card" id="motion-form">
+    <h2>Motion</h2>
+    <input type="hidden" name="csrf" value="__CSRF__">
+    <label class="check">
+      <input type="checkbox" name="no_animations" value="on"__NO_ANIMATIONS_HTML__>
+      <span>Disable animations
+        <small>Expanding people, menus and every other movement happen instantly, on every page.</small></span>
+    </label>
+    <button type="submit" class="save-theme">Save</button>
+  </form>
+</main>
+<p class="legal"><a href="__SOURCE_URL__" target="_blank" rel="noopener noreferrer">tsmon</a> __VERSION__ · Copyright © 2026 Antonis01 · Free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL v3 or later</a>, with no warranty.</p>
+<script nonce="__NONCE__">
+  // a change previews at once and saves; the Save buttons are only needed without JavaScript
+  document.documentElement.classList.add("js");
+  const root = document.documentElement;
+  const themeForm = document.getElementById("theme-form");
+  themeForm.addEventListener("change", e => {
+    root.dataset.theme = e.target.value;
+    themeForm.requestSubmit();
+  });
+  const motionForm = document.getElementById("motion-form");
+  motionForm.addEventListener("change", e => {
+    root.dataset.motion = e.target.checked ? "off" : "on";
+    motionForm.requestSubmit();
+  });
+</script>
+</body>
+</html>

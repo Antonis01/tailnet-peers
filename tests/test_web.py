@@ -1,6 +1,9 @@
+# Copyright (C) 2026 Antonis01
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """The web server: setup, sign-in, account pages, the API, and security headers."""
 import json
 import re
+from pathlib import Path
 from unittest import mock
 
 from support import PASSWORD, ServerTest, app, auth
@@ -193,7 +196,8 @@ class AccountPageTest(ServerTest):
         return self.request("POST", path, form=form, cookie=self.cookie, follow=True)
 
     def test_every_account_action_needs_csrf(self):
-        for path in ["/account/password", "/account/logout-all", "/account/users/add", "/account/users/delete"]:
+        for path in ["/account/password", "/account/logout-all", "/account/users/add", "/account/users/delete",
+                     "/account/theme", "/account/motion"]:
             self.assertEqual(self.post(path, csrf="forged")[0].status, 403, path)
 
     def test_change_password(self):
@@ -242,6 +246,195 @@ class AccountPageTest(ServerTest):
         _, body = self.request("GET", "/account", cookie=self.cookie)
         self.assertIn("<span>__CSRF__</span>", body)
         self.assertNotIn("__NONCE__", body)
+
+
+class ProfileMenuTest(ServerTest):
+    def test_dashboard_has_a_profile_menu_with_settings_and_sign_out(self):
+        self.make_user()
+        cookie, csrf = self.sign_in()
+        _, body = self.request("GET", "/", cookie=cookie)
+        menu = body[body.index('<details class="profile"'):body.index("</details>")]
+        self.assertIn('href="/account">Settings</a>', menu)
+        self.assertIn('action="/logout"', menu)
+        self.assertIn(f'name="csrf" value="{csrf}"', menu)
+        self.assertIn("Signed in as <strong>alice</strong>", menu)
+
+
+class ThemeTest(ServerTest):
+    def setUp(self):
+        super().setUp()
+        self.make_user()
+        self.cookie, self.csrf = self.sign_in()
+
+    def set_theme(self, theme, csrf=None):
+        form = {"csrf": self.csrf if csrf is None else csrf, "theme": theme}
+        return self.request("POST", "/account/theme", form=form, cookie=self.cookie, follow=True)
+
+    def theme_of(self, body):
+        return re.search(r'<html lang="en" data-theme="([^"]*)"', body).group(1)
+
+    def test_classic_is_the_default_everywhere(self):
+        self.assertEqual(self.theme_of(self.request("GET", "/", cookie=self.cookie)[1]), "classic")
+        self.assertEqual(self.theme_of(self.request("GET", "/login")[1]), "classic")
+        _, body = self.request("GET", "/account/appearance", cookie=self.cookie)
+        self.assertIn('value="classic" checked', body)
+
+    def test_appearance_tab_lists_every_theme(self):
+        _, body = self.request("GET", "/account/appearance", cookie=self.cookie)
+        for tid, (label, _, _) in app.THEMES.items():
+            self.assertIn(f'value="{tid}"', body)
+            self.assertIn(f'data-theme="{tid}"', body)       # the preview shows the theme's own colours
+            self.assertIn(label, body)
+        self.assertIn('href="/account">Account</a>', body)  # the other tab
+        _, body = self.request("GET", "/account", cookie=self.cookie)
+        self.assertIn('href="/account/appearance">Appearance</a>', body)
+
+    def test_appearance_tab_needs_sign_in(self):
+        resp, _ = self.request("GET", "/account/appearance")
+        self.assertEqual(resp.getheader("Location"), "/login")
+
+    def test_choosing_a_theme_applies_it_to_every_page(self):
+        resp, body = self.set_theme("oled")
+        self.assertEqual(resp.redirect.getheader("Location").split("?")[0], "/account/appearance")
+        self.assertIn("Theme set to OLED black", body)
+        self.assertIn('value="oled" checked', body)
+        for path in ["/", "/account", "/account/appearance"]:
+            _, page = self.request("GET", path, cookie=self.cookie)
+            self.assertEqual(self.theme_of(page), "oled", path)
+            self.assertIn('<meta name="theme-color" content="#000000">', page, path)
+        self.assertEqual(self.theme_of(self.request("GET", "/login")[1]), "classic")   # signed out
+
+    def test_theme_is_saved_per_user_and_survives_restart(self):
+        auth.create_user("bob", PASSWORD)
+        self.set_theme("gruvbox-dark")
+        auth.users = {}
+        auth.load()
+        self.assertEqual(auth.get_theme("alice"), "gruvbox-dark")
+        self.assertEqual(auth.get_theme("bob"), "classic")
+
+    def test_unknown_theme_is_refused_and_not_echoed(self):
+        for bad in ["", "neon", '"><script>alert(1)</script>', "classic ", "__CSRF__"]:
+            _, body = self.set_theme(bad)
+            self.assertIn("Choose one of the themes", body, bad)
+            self.assertNotIn("<script>alert", body)
+        self.assertEqual(auth.get_theme("alice"), "classic")
+
+    def test_choosing_a_theme_needs_csrf(self):
+        self.assertEqual(self.set_theme("oled", csrf="forged")[0].status, 403)
+        self.assertEqual(auth.get_theme("alice"), "classic")
+
+    def test_a_bad_stored_theme_falls_back_to_classic(self):
+        auth.users["alice"]["theme"] = '"><script>'
+        _, body = self.request("GET", "/", cookie=self.cookie)
+        self.assertEqual(self.theme_of(body), "classic")
+
+    def test_every_theme_has_css_and_the_stylesheet_is_public(self):
+        css = app.STATIC["/themes.css"][0].decode()
+        in_css = set(re.findall(r'\[data-theme="([^"]+)"\]', css))
+        self.assertEqual(in_css, set(app.THEMES))
+        resp, _ = self.request("HEAD", "/themes.css")
+        self.assertEqual((resp.status, resp.getheader("Content-Type")), (200, "text/css; charset=utf-8"))
+
+
+class AnimationsTest(ServerTest):
+    def setUp(self):
+        super().setUp()
+        self.make_user()
+        self.cookie, self.csrf = self.sign_in()
+
+    def set_motion(self, disable, csrf=None):
+        form = {"csrf": self.csrf if csrf is None else csrf}
+        if disable:
+            form["no_animations"] = "on"
+        return self.request("POST", "/account/motion", form=form, cookie=self.cookie, follow=True)
+
+    def motion_of(self, body):
+        return re.search(r'<html lang="en" data-theme="[^"]*" data-motion="([^"]*)">', body).group(1)
+
+    def test_animations_are_on_by_default(self):
+        for path in ["/", "/account", "/account/appearance"]:
+            self.assertEqual(self.motion_of(self.request("GET", path, cookie=self.cookie)[1]), "on", path)
+        self.assertEqual(self.motion_of(self.request("GET", "/login")[1]), "on")
+        _, body = self.request("GET", "/account/appearance", cookie=self.cookie)
+        self.assertIn('name="no_animations" value="on">', body)          # not checked
+
+    def test_disabling_turns_them_off_on_every_page_and_back(self):
+        resp, body = self.set_motion(True)
+        self.assertEqual(resp.redirect.getheader("Location").split("?")[0], "/account/appearance")
+        self.assertIn("Animations turned off", body)
+        self.assertIn('name="no_animations" value="on" checked>', body)
+        for path in ["/", "/account", "/account/appearance"]:
+            self.assertEqual(self.motion_of(self.request("GET", path, cookie=self.cookie)[1]), "off", path)
+        self.assertFalse(auth.get_animations("alice"))
+        _, body = self.set_motion(False)
+        self.assertIn("Animations turned on", body)
+        self.assertEqual(self.motion_of(self.request("GET", "/", cookie=self.cookie)[1]), "on")
+
+    def test_setting_is_per_user_survives_restart_and_keeps_the_theme(self):
+        auth.create_user("bob", PASSWORD)
+        auth.set_theme("alice", "oled")
+        self.set_motion(True)
+        auth.users = {}
+        auth.load()
+        self.assertFalse(auth.get_animations("alice"))
+        self.assertTrue(auth.get_animations("bob"))
+        self.assertEqual(auth.get_theme("alice"), "oled")
+
+    def test_needs_csrf(self):
+        self.assertEqual(self.set_motion(True, csrf="forged")[0].status, 403)
+        self.assertTrue(auth.get_animations("alice"))
+
+    def test_stylesheet_stops_all_motion_when_off(self):
+        css = app.STATIC["/themes.css"][0].decode()
+        rule = css[css.index('[data-motion="off"] *'):]
+        self.assertIn("transition: none !important", rule)
+        self.assertIn("animation: none !important", rule)
+
+
+class LicenseNoticeTest(ServerTest):
+    REPO = 'href="https://github.com/Antonis01/tsmon"'
+
+    def pages(self):
+        """Every HTML page: setup first (no accounts yet), then the rest signed in or out."""
+        yield "/setup", self.request("GET", "/setup")[1]
+        self.make_user()
+        cookie, _ = self.sign_in()
+        yield "/login", self.request("GET", "/login")[1]
+        for path in ["/", "/account", "/account/appearance"]:
+            yield path, self.request("GET", path, cookie=cookie)[1]
+
+    def test_every_page_links_the_source_and_the_licence(self):
+        for path, body in self.pages():
+            notice = body[body.index('<p class="legal">'):]
+            notice = notice[:notice.index("</p>")]
+            self.assertIn(self.REPO + ' target="_blank" rel="noopener noreferrer">tsmon</a>', notice, path)
+            self.assertIn("Copyright © 2026 Antonis01", notice, path)
+            self.assertIn("GNU AGPL v3 or later", notice, path)
+            self.assertIn("no warranty", notice, path)
+            self.assertIn("SPDX-License-Identifier: AGPL-3.0-or-later", body, path)
+
+    def test_source_url_can_point_at_a_modified_copy_but_never_at_a_script(self):
+        with mock.patch.object(app, "SOURCE_URL", "https://git.example/me/tsmon?a=1&b=2"):
+            body = self.request("GET", "/setup")[1]
+        self.assertIn('href="https://git.example/me/tsmon?a=1&amp;b=2"', body)
+        self.assertEqual(app.source_url(" https://git.example/x "), "https://git.example/x")
+        for bad in [None, "", "  ", "javascript:alert(1)", "data:text/html,x", "//evil.example"]:
+            self.assertEqual(app.source_url(bad), "https://github.com/Antonis01/tsmon", bad)
+
+    def test_version_is_shown_and_matches_everywhere(self):
+        root = Path(app.__file__).parent
+        self.assertRegex(app.__version__, r"^\d+\.\d+\.\d+$")
+        self.assertIn(f'org.opencontainers.image.version="{app.__version__}"', (root / "Dockerfile").read_text())
+        self.assertIn(f"## {app.__version__} ", (root / "CHANGELOG.md").read_text())
+        for path, body in self.pages():
+            self.assertIn(f">tsmon</a> {app.__version__} ·", body, path)
+
+    def test_source_files_carry_the_licence(self):
+        root = Path(app.__file__).parent
+        for name in ["app.py", "auth.py", "auth.css", "static/themes.css", "Dockerfile", "compose.yaml",
+                     "index.html", "login.html", "setup.html", "account.html", "appearance.html"]:
+            self.assertIn("SPDX-License-Identifier: AGPL-3.0-or-later", (root / name).read_text(), name)
+        self.assertIn("GNU AFFERO GENERAL PUBLIC LICENSE", (root / "LICENSE").read_text())
 
 
 class ApiTest(ServerTest):

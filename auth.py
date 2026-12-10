@@ -1,3 +1,18 @@
+# tsmon - a live view of who is connected to a homelab's tailnet
+# Copyright (C) 2026 Antonis01
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify it under
+# the terms of the GNU Affero General Public License as published by the Free
+# Software Foundation, either version 3 of the License, or (at your option) any
+# later version.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+# PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along
+# with this program. If not, see <https://www.gnu.org/licenses/>.
 """Accounts, sessions and sign-in throttling for tsmon web.
 
 Passwords are stored as scrypt hashes in USERS_FILE. Sessions are stored in
@@ -28,7 +43,7 @@ LOCKOUT_SECONDS = 15 * 60
 N, R, P = 2 ** 14, 8, 1
 
 lock = threading.RLock()
-users = {}                        # username -> {"hash": "...", "created": epoch}
+users = {}                        # username -> {"hash": "...", "created": epoch, "theme": "...", "animations": bool}
 sessions = {}                     # sha256(token) -> {"user", "expires", "csrf", "created"}
 fails = {}                        # ("addr"|"user", value) -> (count, first failure time)
 
@@ -158,6 +173,31 @@ def set_password(name, pw, keep_session=None):
         users[name]["hash"] = hash_password(pw)
         _save_users()
         end_sessions(name, keep=keep_session)
+
+
+def get_theme(name):
+    with lock:
+        return users.get(name, {}).get("theme", "classic")
+
+
+def set_theme(name, theme):
+    with lock:
+        if name in users:
+            users[name]["theme"] = theme
+            _save_users()
+
+
+def get_animations(name):
+    """False if the user turned animations off in Appearance."""
+    with lock:
+        return users.get(name, {}).get("animations", True)
+
+
+def set_animations(name, on):
+    with lock:
+        if name in users:
+            users[name]["animations"] = bool(on)
+            _save_users()
 
 
 def verify(name, pw):

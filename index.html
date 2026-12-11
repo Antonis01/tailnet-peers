@@ -83,9 +83,9 @@ __THEME_META_HTML__
   table { width: 100%; border-collapse: collapse; font-size: 0.875rem; white-space: nowrap; }
   th, td { padding: 9px 11px; text-align: left; }
   th { font-weight: 600; color: var(--muted); font-size: 0.8125rem; }
-  /* column headings stay visible while the list scrolls; the line under them is a shadow,
-     because a collapsed table border would scroll away from a sticky cell */
-  thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px var(--line); }
+  /* column headings stay visible while the list scrolls; the line under them is a shadow on
+     the whole row (a collapsed table border would scroll away; per-cell lines leave seams) */
+  thead { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px var(--line); }
   td.num, th.num { text-align: right; }
 
   tbody + tbody tr.person td { border-top: 1px solid var(--line); }
@@ -122,7 +122,9 @@ __THEME_META_HTML__
      single grid row animates between 0fr and 1fr, so rows slide open and shut smoothly */
   tr.device td { transition: padding 0.3s ease, border-top-width 0.3s ease, visibility 0s; }
   .cell-clip { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.3s ease; }
-  .cell-in { min-height: 0; overflow: hidden; }
+  /* clip only vertically, for the slide. overflow: hidden would also let the table squeeze
+     columns narrower than their content and cut it off; clip keeps every cell full width */
+  .cell-in { min-height: 0; overflow-x: visible; overflow-y: clip; }
   tbody:not(.open) tr.device td {
     padding-top: 0; padding-bottom: 0; border-top-width: 0; visibility: hidden;
     transition: padding 0.3s ease, border-top-width 0.3s ease, visibility 0s 0.3s;

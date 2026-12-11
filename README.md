@@ -2,6 +2,13 @@
 
 A small web dashboard for a homelab that runs [Tailscale](https://tailscale.com) in Docker. It shows who is connected to your tailnet right now, and how they're using it.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-classic-dark.png">
+  <img alt="The tsmon dashboard: devices grouped by person, with state, last handshake, bandwidth, path, mode and ports. Names and addresses are made up." src="docs/dashboard-classic-light.png">
+</picture>
+
+<sub>Classic theme, with made-up people and devices.</sub>
+
 For every device on the tailnet it shows:
 
 - **State and last handshake**: whether the device is active, and when it last connected.

@@ -24,7 +24,7 @@ sign-in and first-run setup pages requires a signed-in session (see auth.py).
 Privacy: login emails and peers' public IP addresses are not sent to the browser,
 stored or logged unless SHOW_EMAILS / SHOW_PUBLIC_IPS are turned on.
 """
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 import hmac
 import html

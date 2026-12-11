@@ -2,7 +2,7 @@
 
 tsmon uses [semantic versioning](https://semver.org). The running version is shown at the bottom of every page.
 
-## Unreleased
+## 0.2.2 (2026-12-11)
 
 - Fixed: on narrower windows the table cut off its own content (states, IPs, times, Full VPN). Columns now keep their full width, and the table scrolls sideways when it doesn't fit, as in 0.1.0.
 - Fixed: a faint vertical line between some column headings.
